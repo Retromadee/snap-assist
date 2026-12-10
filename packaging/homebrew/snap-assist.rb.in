@@ -13,16 +13,16 @@ cask "snap-assist" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :sequoia"
+  depends_on macos: :sequoia
 
   app "SnapAssist.app"
 
   # The app is not notarized by Apple. Removing the quarantine flag lets it
   # open without the "cannot verify the developer" block.
-  postflight do
-    system_command "/usr/bin/xattr",
-                   args: ["-dr", "com.apple.quarantine", "#{appdir}/SnapAssist.app"],
-                   sudo: false
+  postflight_steps do
+    run "/usr/bin/xattr",
+        args:           ["-dr", "com.apple.quarantine", "{{appdir}}/SnapAssist.app"],
+        writable_paths: ["{{appdir}}/SnapAssist.app"]
   end
 
   uninstall quit: "@BUNDLE_ID@"
@@ -36,7 +36,5 @@ cask "snap-assist" do
     Snap Assist needs Accessibility permission (and optionally Screen
     Recording for window previews). It opens a panel with shortcuts to the
     right System Settings pages on first launch.
-
-    After `brew upgrade`, macOS may ask you to grant the permissions again.
   EOS
 end

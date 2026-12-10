@@ -99,6 +99,7 @@ else
         NOTES_ARGS=(--notes "Install with Homebrew:
 
 \`\`\`
+brew trust ${TAP_REPO%%/*}/${TAP_REPO#*/homebrew-}
 brew install --cask ${TAP_REPO%%/*}/${TAP_REPO#*/homebrew-}/snap-assist
 \`\`\`
 
@@ -131,4 +132,4 @@ fi
 
 echo ""
 echo "Users can now install with:"
-echo "  brew install --cask ${TAP_REPO%%/*}/${TAP_REPO#*/homebrew-}/snap-assist"
+echo "  brew trust ${TAP_REPO%%/*}/${TAP_REPO#*/homebrew-} && brew install --cask ${TAP_REPO%%/*}/${TAP_REPO#*/homebrew-}/snap-assist"

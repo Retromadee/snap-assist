@@ -27,8 +27,11 @@ English | [Italiano](README.it.md)
 ### Homebrew
 
 ```sh
+brew trust retromadee/tap
 brew install --cask retromadee/tap/snap-assist
 ```
+
+(`brew trust` is only needed once; recent Homebrew versions ask you to trust third-party taps before installing from them.)
 
 Homebrew skips the "Open Anyway" step. Upgrade with `brew upgrade --cask snap-assist`; remove with `brew uninstall --cask snap-assist` (add `--zap` to also delete preferences).
 

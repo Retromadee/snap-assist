@@ -69,10 +69,25 @@ SIGN_KEYCHAIN="$HOME/Library/Application Support/SnapAssist/Signing/SnapAssist.k
 signed=0
 if [ -f "$SIGN_KEYCHAIN" ]; then
     security unlock-keychain -p snapassist "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
-    if codesign --force --sign "$SIGN_IDENTITY" --keychain "$SIGN_KEYCHAIN" \
+    # codesign trova la chiave privata solo nei portachiavi della lista di
+    # ricerca dell'utente: aggiungiamo il nostro se manca.
+    if ! security list-keychains -d user | grep -qF "$SIGN_KEYCHAIN"; then
+        existing=()
+        while IFS= read -r keychain; do
+            keychain="${keychain//\"/}"
+            keychain="$(echo "$keychain" | sed 's/^ *//')"
+            [ -n "$keychain" ] && existing+=("$keychain")
+        done < <(security list-keychains -d user)
+        security list-keychains -d user -s "${existing[@]}" "$SIGN_KEYCHAIN"
+    fi
+    # Il certificato è autofirmato (non "trusted"): va indicato con la sua
+    # impronta SHA-1, per nome codesign non lo considera valido.
+    SIGN_HASH="$(security find-identity -p codesigning "$SIGN_KEYCHAIN" \
+        | awk -v name="\"$SIGN_IDENTITY\"" '$0 ~ name { print $2; exit }')"
+    if [ -n "$SIGN_HASH" ] && codesign --force --sign "$SIGN_HASH" \
         --identifier "$BUNDLE_ID" "$APP" >/dev/null 2>&1; then
         signed=1
-        echo "  Firma: identità locale stabile"
+        echo "  Firma: identità locale stabile ($SIGN_HASH)"
     fi
 fi
 
