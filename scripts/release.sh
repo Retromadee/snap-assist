@@ -9,6 +9,7 @@
 # Environment overrides:
 #   GITHUB_REPO  repository hosting the releases   (default: from git remote origin)
 #   TAP_REPO     Homebrew tap repository           (default: <owner>/homebrew-tap)
+#   NOTES_FILE   Markdown file used as the GitHub release notes
 #
 # The app is universal (Apple Silicon + Intel). It is signed with the local
 # identity from scripts/setup-signing.sh when present (recommended: the
@@ -91,16 +92,22 @@ if gh release view "$TAG" --repo "$GITHUB_REPO" >/dev/null 2>&1; then
     gh release upload "$TAG" "$ZIP" "$DMG" --clobber --repo "$GITHUB_REPO"
 else
     echo "▸ Creating release $TAG"
-    gh release create "$TAG" "$ZIP" "$DMG" \
-        --repo "$GITHUB_REPO" \
-        --title "Snap Assist $VERSION" \
-        --notes "Install with Homebrew:
+    NOTES_ARGS=()
+    if [ -n "${NOTES_FILE:-}" ]; then
+        NOTES_ARGS=(--notes-file "$NOTES_FILE")
+    else
+        NOTES_ARGS=(--notes "Install with Homebrew:
 
 \`\`\`
 brew install --cask ${TAP_REPO%%/*}/${TAP_REPO#*/homebrew-}/snap-assist
 \`\`\`
 
-Or download \`SnapAssist-$VERSION.dmg\` and drag the app to Applications."
+Or download \`SnapAssist-$VERSION.dmg\` and drag the app to Applications.")
+    fi
+    gh release create "$TAG" "$ZIP" "$DMG" \
+        --repo "$GITHUB_REPO" \
+        --title "Snap Assist $VERSION" \
+        "${NOTES_ARGS[@]}"
 fi
 
 if ! gh repo view "$TAP_REPO" >/dev/null 2>&1; then

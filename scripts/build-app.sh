@@ -63,20 +63,21 @@ done
 # usiamo (stabile tra le build, i permessi TCC restano validi); altrimenti
 # firma ad-hoc, che cambia a ogni compilazione.
 SIGN_IDENTITY="Snap Assist Local Signing"
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ROOT/Resources/Info.plist")"
 SIGN_KEYCHAIN="$HOME/Library/Application Support/SnapAssist/Signing/SnapAssist.keychain-db"
 
 signed=0
 if [ -f "$SIGN_KEYCHAIN" ]; then
     security unlock-keychain -p snapassist "$SIGN_KEYCHAIN" >/dev/null 2>&1 || true
     if codesign --force --sign "$SIGN_IDENTITY" --keychain "$SIGN_KEYCHAIN" \
-        --identifier com.frank.snapassist "$APP" >/dev/null 2>&1; then
+        --identifier "$BUNDLE_ID" "$APP" >/dev/null 2>&1; then
         signed=1
         echo "  Firma: identità locale stabile"
     fi
 fi
 
 if [ "$signed" = "0" ]; then
-    codesign --force --sign - --identifier com.frank.snapassist "$APP" >/dev/null 2>&1 || true
+    codesign --force --sign - --identifier "$BUNDLE_ID" "$APP" >/dev/null 2>&1 || true
     echo "  Firma: ad-hoc (esegui scripts/setup-signing.sh per una firma stabile)"
 fi
 touch "$APP"

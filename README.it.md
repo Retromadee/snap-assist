@@ -6,7 +6,7 @@ Mini app di menu bar per macOS che porta su Mac il comportamento **Snap Assist**
 
 Funziona con qualsiasi metodo di snap: **Rectangle**, Magnet, le scorciatoie da tastiera, il trascinamento ai bordi o il tiling nativo di macOS.
 
-**[Scarica per macOS](https://github.com/hellomoto8999/snap-assist/releases/latest)** · macOS 15+
+**[Scarica per macOS](https://github.com/Retromadee/snap-assist/releases/latest)** · macOS 15+
 
 ![Pannello di Snap Assist](docs/screenshot.png)
 
@@ -94,7 +94,7 @@ Poi tieni premuto **Shift** e trascina una finestra dalla barra del titolo. Le z
 2. Elimina `SnapAssist.app`.
 3. Rimuovi eventualmente la voce da Accessibilità e Registrazione schermo in Impostazioni di Sistema.
 
-Le preferenze restano in `~/Library/Preferences/com.frank.snapassist.plist`.
+Le preferenze restano in `~/Library/Preferences/com.retromadee.snapassist.plist`.
 
 ## Licenza
 

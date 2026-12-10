@@ -20,14 +20,19 @@ mkdir -p "$DEST"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-openssl req -x509 -newkey rsa:2048 -nodes \
+# Usiamo l'openssl di sistema (LibreSSL): i PKCS#12 di OpenSSL 3+ (Homebrew)
+# non vengono importati dal comando security ("MAC verification failed").
+OPENSSL=/usr/bin/openssl
+[ -x "$OPENSSL" ] || OPENSSL=openssl
+
+"$OPENSSL" req -x509 -newkey rsa:2048 -nodes \
     -keyout "$TMP/key.pem" -out "$TMP/cert.pem" -days 3650 \
     -subj "/CN=$IDENTITY" \
     -addext "keyUsage=critical,digitalSignature" \
     -addext "extendedKeyUsage=critical,codeSigning" \
     -addext "basicConstraints=critical,CA:false" 2>/dev/null
 
-openssl pkcs12 -export \
+"$OPENSSL" pkcs12 -export \
     -out "$TMP/identity.p12" \
     -inkey "$TMP/key.pem" \
     -in "$TMP/cert.pem" \

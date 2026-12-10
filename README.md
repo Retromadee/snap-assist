@@ -8,21 +8,31 @@ Works with any snapping method: **Rectangle**, Magnet, keyboard shortcuts, dragg
 
 English | [Italiano](README.it.md)
 
+> Snap Assist started as a fork of [hellomoto8999/snap-assist](https://github.com/hellomoto8999/snap-assist) by Francesco Racano (MIT) and is now developed independently, adding Windows-style edge snapping, size restore on unsnap, resizable settings, lower CPU use and Homebrew installs.
+
 ![Snap Assist picker](docs/screenshot.png)
 
 ## Requirements
 
 - macOS 15 or later
 
-## Install with Homebrew
+## Install
+
+### Download the DMG
+
+1. Download `SnapAssist-<version>.dmg` from the [latest release](https://github.com/Retromadee/snap-assist/releases/latest).
+2. Open it and drag **SnapAssist.app** onto **Applications**.
+3. Open Snap Assist. Because the app is not notarized by Apple, macOS blocks the first launch: open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to the Snap Assist message, then confirm.
+
+### Homebrew
 
 ```sh
 brew install --cask retromadee/tap/snap-assist
 ```
 
-Upgrade with `brew upgrade --cask snap-assist`; remove with `brew uninstall --cask snap-assist` (add `--zap` to also delete preferences).
+Homebrew skips the "Open Anyway" step. Upgrade with `brew upgrade --cask snap-assist`; remove with `brew uninstall --cask snap-assist` (add `--zap` to also delete preferences).
 
-## Build and install
+## Build from source
 
 From the repository folder, run `./scripts/build-app.sh release`. This creates `dist/SnapAssist.app` and a drag-to-Applications installer at `dist/SnapAssist.dmg`. Open the DMG and drag **SnapAssist.app** onto the **Applications** shortcut inside.
 
@@ -114,7 +124,7 @@ Then hold **Shift** and drag a window by its title bar. The zones appear in an o
 2. Delete `SnapAssist.app`.
 3. Optionally remove its entry from Accessibility and Screen Recording in System Settings.
 
-Preferences stay in `~/Library/Preferences/com.frank.snapassist.plist`.
+Preferences stay in `~/Library/Preferences/com.retromadee.snapassist.plist`.
 
 ## License
 

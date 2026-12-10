@@ -9,7 +9,7 @@
 	<key>CFBundleExecutable</key>
 	<string>SnapAssist</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.frank.snapassist</string>
+	<string>com.retromadee.snapassist</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleLocalizations</key>
@@ -36,7 +36,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Snap Assist — Snap Assist for macOS</string>
+	<string>© 2026 Retromadee. Based on Snap Assist by Francesco Racano (MIT).</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
