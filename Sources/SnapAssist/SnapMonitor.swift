@@ -20,8 +20,17 @@ final class SnapMonitor {
     private var currentEvent: SnapEvent?
     private var pickerOpen = false
     private var suppressUntil = Date.distantPast
-    private var lastFrames: [CGWindowID: CGRect] = [:]
+    /// Ultima finestra in primo piano e il suo frame: serve a capire se è
+    /// appena stata spostata/ridimensionata senza interrogare l'elenco di
+    /// tutte le finestre a ogni controllo (costoso).
+    private var lastFocusedWindow: AXUIElement?
+    private var lastFocusedFrame: CGRect?
     private var frameChangedAt = Date.distantPast
+    /// Ultimo frame "libero" (non agganciato) della finestra in primo piano:
+    /// è la dimensione da ripristinare quando la si sgancia, anche se lo
+    /// snap l'ha fatto macOS, una scorciatoia o Rectangle.
+    private var preSnapWindow: AXUIElement?
+    private var preSnapFrame: CGRect?
 
     func start() {
         stop()
@@ -48,15 +57,13 @@ final class SnapMonitor {
     func pauseDetection(for interval: TimeInterval) {
         suppressUntil = max(suppressUntil, Date().addingTimeInterval(interval))
         pendingSignature = nil
-        lastFrames.removeAll()
-        frameChangedAt = .distantPast
+        resetFrameTracking()
     }
 
     /// Allinea lo stato alla finestra in primo piano senza mostrare nulla.
     func syncWithFrontmostWindow() {
         pendingSignature = nil
-        lastFrames.removeAll()
-        frameChangedAt = .distantPast
+        resetFrameTracking()
         guard let app = NSWorkspace.shared.frontmostApplication,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
               let focused = AX.focusedWindowWithFrame(pid: app.processIdentifier) else { return }
@@ -72,8 +79,7 @@ final class SnapMonitor {
     func noteProgrammaticMove(pid: pid_t, window: AXUIElement) {
         suppressUntil = Date().addingTimeInterval(1.2)
         pendingSignature = nil
-        lastFrames.removeAll()
-        frameChangedAt = .distantPast
+        resetFrameTracking()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
             guard let self, let raw = AX.frame(window) else { return }
             let rect = ScreenGeometry.appKit(fromAccessibility: raw)
@@ -83,19 +89,23 @@ final class SnapMonitor {
         }
     }
 
+    private func resetFrameTracking() {
+        lastFocusedWindow = nil
+        lastFocusedFrame = nil
+        frameChangedAt = .distantPast
+    }
+
     // MARK: - Ciclo di controllo
 
     private func tick() {
         guard isEnabled else { return }
 
-        // Mission Control, Exposé e Launchpad: niente pannello, e se era
-        // aperto va chiuso subito.
-        if WindowList.isSystemOverlayActive() {
-            if pickerOpen { onShouldDismiss?() }
-            return
-        }
-
         if pickerOpen {
+            // Mission Control, Exposé e Launchpad: il pannello va chiuso subito.
+            if WindowList.isSystemOverlayActive() {
+                onShouldDismiss?()
+                return
+            }
             guard let event = currentEvent else { return }
             let frontPid = NSWorkspace.shared.frontmostApplication?.processIdentifier
             let isOurs = frontPid == ProcessInfo.processInfo.processIdentifier
@@ -117,25 +127,22 @@ final class SnapMonitor {
 
         let rect = ScreenGeometry.appKit(fromAccessibility: raw)
 
-        // Osserva i frame di tutte le finestre visibili: un cambiamento del
-        // frame della finestra in primo piano significa che è stata appena
-        // agganciata (o ridimensionata). Serve a distinguere un nuovo snap da
-        // un semplice clic su una finestra che era già a metà schermo.
-        let visible = WindowList.allVisibleWindows()
-        let focusedID = visible.first(where: { candidate in
-            candidate.pid == app.processIdentifier && Self.framesMatch(candidate.frame, raw)
-        })?.id
-
-        if let focusedID, let previous = lastFrames[focusedID], !Self.framesMatch(previous, raw) {
+        // Un cambiamento del frame della stessa finestra in primo piano
+        // significa che è stata appena agganciata (o ridimensionata). Serve a
+        // distinguere un nuovo snap da un semplice clic su una finestra che
+        // era già a metà schermo.
+        if let previousWindow = lastFocusedWindow,
+           CFEqual(previousWindow, window),
+           let previousFrame = lastFocusedFrame,
+           !Self.framesMatch(previousFrame, raw) {
             frameChangedAt = Date()
+            if SnapDetector.detect(ScreenGeometry.appKit(fromAccessibility: previousFrame)) == nil {
+                preSnapWindow = window
+                preSnapFrame = previousFrame
+            }
         }
-
-        var currentFrames: [CGWindowID: CGRect] = [:]
-        currentFrames.reserveCapacity(visible.count)
-        for candidate in visible {
-            currentFrames[candidate.id] = candidate.frame
-        }
-        lastFrames = currentFrames
+        lastFocusedWindow = window
+        lastFocusedFrame = raw
 
         guard let hit = SnapDetector.detect(rect) else {
             lastSignature = nil
@@ -160,8 +167,23 @@ final class SnapMonitor {
             pendingSignature = signature
             return
         }
+        // Niente pannello sopra Mission Control / Launchpad. Il controllo
+        // (e l'elenco delle finestre) serve solo quando uno snap è confermato.
+        if WindowList.isSystemOverlayActive() {
+            pendingSignature = nil
+            return
+        }
         pendingSignature = nil
         lastSignature = signature
+
+        if let preSnapWindow, let preSnapFrame, CFEqual(preSnapWindow, window) {
+            SnapMemory.shared.remember(window: window, snapped: raw, originalSize: preSnapFrame.size)
+        }
+
+        let visible = WindowList.allVisibleWindows()
+        let focusedID = visible.first(where: { candidate in
+            candidate.pid == app.processIdentifier && Self.framesMatch(candidate.frame, raw)
+        })?.id
 
         let target: NSRect
         if hit.zone.isHalf {

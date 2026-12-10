@@ -42,6 +42,7 @@
 "settings.selection.windowsAssist" = "Windows 10 Snap Assist";
 "settings.selection.windowsAssist.detail" = "Show the picker for a free destination, like Windows Snap Assist. For quarter snaps, use the first free adjacent quarter.";
 "settings.suggest" = "Suggest the window to snap";
+"settings.edgeSnap" = "Snap windows by dragging them to a screen edge";
 "settings.previews" = "Show window previews";
 "settings.divider" = "Resize divider between side-by-side windows";
 "settings.permissions" = "Permissions";

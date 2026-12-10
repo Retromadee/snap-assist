@@ -18,6 +18,7 @@ enum FunctionalTests {
         selectionModes()
         systemOverlay()
         layouts()
+        edgeSnap()
         centerControl()
         picker()
         divider()
@@ -352,6 +353,69 @@ enum FunctionalTests {
             in: screen
         )
         expect(abs(big.width - screen.width) < 1 && abs(big.height - screen.height) < 1, "finestra più grande ridotta allo schermo")
+    }
+
+    private static func edgeSnap() {
+        group("Aggancio trascinando sul bordo")
+
+        guard let screen = NSScreen.screens.first else { return }
+        let screens = [screen]
+        let frame = screen.frame
+        let visible = screen.visibleFrame
+
+        func zone(_ x: CGFloat, _ y: CGFloat) -> EdgeSnapZone? {
+            EdgeSnapGeometry.zone(for: NSPoint(x: x, y: y), screen: screen, screens: screens)
+        }
+
+        expect(zone(frame.minX + 1, frame.midY) == .half(.leftHalf), "bordo sinistro = metà sinistra")
+        expect(zone(frame.minX + 12, frame.midY) == .half(.leftHalf), "vicino al bordo sinistro basta")
+        expect(zone(frame.maxX - 1, frame.midY) == .half(.rightHalf), "bordo destro = metà destra")
+        expect(zone(frame.midX, frame.midY) == nil, "centro dello schermo ignorato")
+        expect(zone(frame.minX + 60, frame.midY) == nil, "lontano dal bordo ignorato")
+        expect(zone(frame.minX + 1, visible.maxY - 5) == .quarter(.topLeft), "angolo in alto a sinistra = quarto")
+        expect(zone(frame.maxX - 1, visible.minY + 5) == .quarter(.bottomRight), "angolo in basso a destra = quarto")
+        expect(zone(frame.midX, frame.maxY - 1) == .fill, "bordo superiore = tutto schermo")
+
+        let left = EdgeSnapZone.half(.leftHalf).rect(in: visible)
+        expect(abs(left.minX - visible.minX) < 1 && abs(left.width - visible.width / 2) < 1
+            && abs(left.height - visible.height) < 1, "rettangolo metà sinistra")
+        let quarter = EdgeSnapZone.quarter(.topRight).rect(in: visible)
+        expect(abs(quarter.maxX - visible.maxX) < 1 && abs(quarter.maxY - visible.maxY) < 1, "rettangolo quarto in alto a destra")
+
+        let restored = EdgeSnapGeometry.unsnappedFrame(
+            current: CGRect(x: 0, y: 25, width: 720, height: 850),
+            original: CGSize(width: 400, height: 300),
+            mouseX: 360
+        )
+        expect(abs(restored.width - 400) < 1 && abs(restored.height - 300) < 1, "sgancio ripristina la dimensione")
+        expect(abs(restored.midX - 360) < 1, "sgancio mantiene il puntatore sulla barra del titolo")
+
+        // Memoria della dimensione prima dell'aggancio (elementi AX finti).
+        let memory = SnapMemory()
+        let windowA = AXUIElementCreateApplication(1)
+        let windowB = AXUIElementCreateApplication(2)
+        let half = CGRect(x: 0, y: 25, width: 720, height: 850)
+        let original = CGSize(width: 900, height: 600)
+
+        memory.remember(window: windowA, snapped: half, originalSize: original)
+        expect(memory.takeOriginalSize(for: windowA, currentSize: half.size) == original, "sgancio: torna alla dimensione di prima")
+        expect(memory.takeOriginalSize(for: windowA, currentSize: half.size) == nil, "sgancio: la memoria si consuma")
+
+        memory.remember(window: windowA, snapped: half, originalSize: original)
+        memory.remember(window: windowA, snapped: CGRect(x: 0, y: 25, width: 720, height: 425), originalSize: half.size)
+        expect(memory.takeOriginalSize(for: windowA, currentSize: CGSize(width: 720, height: 425)) == original,
+               "da metà a quarto: conserva la dimensione originale")
+
+        memory.remember(window: windowA, snapped: half, originalSize: original)
+        expect(memory.takeOriginalSize(for: windowA, currentSize: CGSize(width: 500, height: 850)) == nil,
+               "ridimensionata a mano: nessun ripristino")
+
+        memory.remember(window: windowA, snapped: half, originalSize: original)
+        expect(memory.takeOriginalSize(for: windowA, currentSize: CGSize(width: 712, height: 840)) == original,
+               "app che arrotondano la dimensione: ripristino comunque")
+
+        memory.remember(window: windowB, snapped: half, originalSize: half.size)
+        expect(memory.takeOriginalSize(for: windowB, currentSize: half.size) == nil, "già della dimensione dell'aggancio: niente da fare")
     }
 
     private static func layouts() {

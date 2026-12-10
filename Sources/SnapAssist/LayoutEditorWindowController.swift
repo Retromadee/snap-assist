@@ -80,18 +80,25 @@ final class LayoutEditorWindowController: NSWindowController, NSWindowDelegate {
     private let columnsLabel = NSTextField(labelWithString: "")
     private let rowsLabel = NSTextField(labelWithString: "")
 
+    private var hasBeenShown = false
+
+    private static let autosaveName = "SnapAssistLayoutEditorWindow"
+    private static let preferredContentSize = NSSize(width: 820, height: 720)
+
     var onSave: ((ZoneLayout) -> Void)?
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 820, height: 780),
-            styleMask: [.titled, .closable],
+            contentRect: NSRect(origin: .zero, size: Self.preferredContentSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = L10n.t("layout.title")
         window.isReleasedWhenClosed = false
-        window.center()
+        // La galleria dei preset (5 × 138 pt) e l'editor hanno larghezza fissa.
+        window.contentMinSize = NSSize(width: 790, height: 360)
+        window.setFrameAutosaveName(Self.autosaveName)
         super.init(window: window)
         window.delegate = self
         buildContent()
@@ -102,10 +109,28 @@ final class LayoutEditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func show() {
-        _ = NSApp.setActivationPolicy(.regular)
-        window?.center()
+        // Riparte sempre dal layout salvato: le modifiche di una sessione
+        // chiusa senza "Fine" non devono ricomparire.
+        selected = LayoutStore.current
+        customCanvas.setZones(selected.zones)
+        updateSelection()
+
+        DockPresence.windowWillShow()
+        if let window {
+            WindowPlacement.place(
+                window,
+                preferredContentSize: Self.preferredContentSize,
+                autosaveName: Self.autosaveName,
+                firstTime: !hasBeenShown
+            )
+            hasBeenShown = true
+        }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let window { DockPresence.windowWillClose(window) }
     }
 
     // MARK: - Interfaccia
@@ -113,29 +138,19 @@ final class LayoutEditorWindowController: NSWindowController, NSWindowDelegate {
     private func buildContent() {
         guard let content = window?.contentView else { return }
 
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 14
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(stack)
-
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
-            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 22),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -20)
-        ])
+        let parts = ScrollingWindowLayout.install(in: content, spacing: 14)
+        let stack = parts.stack
 
         let heading = NSTextField(labelWithString: L10n.t("layout.title"))
         heading.font = .systemFont(ofSize: 20, weight: .semibold)
         stack.addArrangedSubview(heading)
 
-        let hint = NSTextField(wrappingLabelWithString: L10n.t("layout.hint"))
+        let hint = WrappingLabel(wrappingLabelWithString: L10n.t("layout.hint"))
         hint.font = .systemFont(ofSize: 12)
         hint.textColor = .secondaryLabelColor
         hint.preferredMaxLayoutWidth = 760
         stack.addArrangedSubview(hint)
+        hint.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
 
         // Galleria dei preset, cinque per riga.
         let perRow = 5
@@ -234,12 +249,15 @@ final class LayoutEditorWindowController: NSWindowController, NSWindowDelegate {
         customRow.addArrangedSubview(toolbar)
         stack.addArrangedSubview(customRow)
 
-        stack.addArrangedSubview(separator())
+        for view in stack.arrangedSubviews where view is NSBox {
+            view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        }
 
         let done = NSButton(title: L10n.t("layout.done"), target: self, action: #selector(donePressed))
         done.bezelStyle = .rounded
         done.keyEquivalent = "\r"
-        stack.addArrangedSubview(done)
+        parts.footer.addArrangedSubview(ScrollingWindowLayout.flexibleSpace())
+        parts.footer.addArrangedSubview(done)
 
         updateStepperLabels()
         updateSelection()
@@ -250,7 +268,6 @@ final class LayoutEditorWindowController: NSWindowController, NSWindowDelegate {
         line.boxType = .separator
         line.translatesAutoresizingMaskIntoConstraints = false
         line.heightAnchor.constraint(equalToConstant: 1).isActive = true
-        line.widthAnchor.constraint(equalToConstant: 772).isActive = true
         return line
     }
 

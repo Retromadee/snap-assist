@@ -45,6 +45,13 @@ if CommandLine.arguments.contains("--layout-editor") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("--settings") {
+    let settings = PermissionsWindowController()
+    settings.show()
+    application.run()
+    exit(0)
+}
+
 let delegate = AppDelegate()
 application.delegate = delegate
 application.setActivationPolicy(.accessory)

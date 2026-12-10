@@ -12,17 +12,23 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
     private let suggestSwitch = NSSwitch()
     private let previewSwitch = NSSwitch()
     private let dividerSwitch = NSSwitch()
+    private let edgeSnapSwitch = NSSwitch()
     private let loginSwitch = NSSwitch()
     private let centerPopup = NSPopUpButton()
     private let selectionPopup = NSPopUpButton()
-    private let selectionDescription = NSTextField(wrappingLabelWithString: "")
+    private let selectionDescription = WrappingLabel(wrappingLabelWithString: "")
     private let layoutPreview = LayoutThumbnailView(layout: LayoutStore.current)
     private let layoutName = NSTextField(labelWithString: "")
     private var refreshTimer: Timer?
+    private var hasBeenShown = false
+
+    private static let autosaveName = "SnapAssistSettingsWindow"
+    private static let preferredContentSize = NSSize(width: 600, height: 760)
 
     var onSuggestChanged: ((Bool) -> Void)?
     var onPreviewsChanged: ((Bool) -> Void)?
     var onDividerChanged: ((Bool) -> Void)?
+    var onEdgeSnapChanged: ((Bool) -> Void)?
     var onLoginChanged: ((Bool) -> Void)?
     var onCenterTapsChanged: ((Int) -> Void)?
     var onSelectionModeChanged: ((SnapSelectionMode) -> Void)?
@@ -30,15 +36,15 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 580, height: 880),
-            styleMask: [.titled, .closable],
+            contentRect: NSRect(origin: .zero, size: Self.preferredContentSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = L10n.t("permissions.title")
         window.isReleasedWhenClosed = false
-        window.isMovableByWindowBackground = true
-        window.center()
+        window.contentMinSize = NSSize(width: 520, height: 320)
+        window.setFrameAutosaveName(Self.autosaveName)
         super.init(window: window)
         window.delegate = self
         buildContent()
@@ -53,10 +59,18 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
     func show() {
         // Mentre si sistemano i permessi l'app compare nel Dock e in ⌘Tab,
         // così la finestra si ritrova facilmente.
-        _ = NSApp.setActivationPolicy(.regular)
+        DockPresence.windowWillShow()
         updateLayout(LayoutStore.current)
         refresh()
-        window?.center()
+        if let window {
+            WindowPlacement.place(
+                window,
+                preferredContentSize: Self.preferredContentSize,
+                autosaveName: Self.autosaveName,
+                firstTime: !hasBeenShown
+            )
+            hasBeenShown = true
+        }
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
         startTimer()
@@ -72,7 +86,7 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         refreshTimer?.invalidate()
         refreshTimer = nil
-        _ = NSApp.setActivationPolicy(.accessory)
+        if let window { DockPresence.windowWillClose(window) }
     }
 
     // MARK: - Interfaccia
@@ -80,19 +94,8 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
     private func buildContent() {
         guard let content = window?.contentView else { return }
 
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 16
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(stack)
-
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
-            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 22),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -20)
-        ])
+        let parts = ScrollingWindowLayout.install(in: content)
+        let stack = parts.stack
 
         let heading = NSTextField(labelWithString: L10n.t("settings.heading"))
         heading.font = .systemFont(ofSize: 20, weight: .semibold)
@@ -124,6 +127,11 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
             title: L10n.t("settings.suggest"),
             toggle: suggestSwitch,
             action: #selector(suggestChanged)
+        ))
+        stack.addArrangedSubview(toggleRow(
+            title: L10n.t("settings.edgeSnap"),
+            toggle: edgeSnapSwitch,
+            action: #selector(edgeSnapChanged)
         ))
         stack.addArrangedSubview(toggleRow(
             title: L10n.t("settings.previews"),
@@ -164,7 +172,7 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         layoutsHeading.textColor = .secondaryLabelColor
         stack.addArrangedSubview(layoutsHeading)
 
-        let layoutHint = NSTextField(wrappingLabelWithString: L10n.t("settings.layouts.hint"))
+        let layoutHint = WrappingLabel(wrappingLabelWithString: L10n.t("settings.layouts.hint"))
         layoutHint.font = .systemFont(ofSize: 12)
         layoutHint.textColor = .secondaryLabelColor
         layoutHint.preferredMaxLayoutWidth = 530
@@ -194,7 +202,6 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         layoutRow.orientation = .horizontal
         layoutRow.alignment = .centerY
         layoutRow.spacing = 12
-        layoutRow.widthAnchor.constraint(equalToConstant: 532).isActive = true
         layoutRow.addArrangedSubview(layoutPreview)
         layoutRow.addArrangedSubview(layoutName)
         layoutRow.addArrangedSubview(spacer)
@@ -207,7 +214,7 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         permissionsHeading.font = .systemFont(ofSize: 17, weight: .semibold)
         stack.addArrangedSubview(permissionsHeading)
 
-        let subtitle = NSTextField(wrappingLabelWithString: L10n.t("permissions.intro"))
+        let subtitle = WrappingLabel(wrappingLabelWithString: L10n.t("permissions.intro"))
         subtitle.font = .systemFont(ofSize: 12)
         subtitle.textColor = .secondaryLabelColor
         subtitle.preferredMaxLayoutWidth = 530
@@ -233,16 +240,17 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
             action: #selector(openScreenRecording)
         ))
 
-        let hint = NSTextField(wrappingLabelWithString: L10n.t("permissions.hint"))
+        let hint = WrappingLabel(wrappingLabelWithString: L10n.t("permissions.hint"))
         hint.font = .systemFont(ofSize: 11)
         hint.textColor = .tertiaryLabelColor
         hint.preferredMaxLayoutWidth = 530
 
         stack.addArrangedSubview(hint)
 
-        let actions = NSStackView()
-        actions.orientation = .horizontal
-        actions.spacing = 10
+        // Ogni riga occupa tutta la larghezza: si adatta al ridimensionamento.
+        for view in stack.arrangedSubviews {
+            view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        }
 
         let restart = NSButton(title: L10n.t("permissions.restart"), target: self, action: #selector(restartApp))
         restart.bezelStyle = .rounded
@@ -250,9 +258,9 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         close.bezelStyle = .rounded
         close.keyEquivalent = "\r"
 
-        actions.addArrangedSubview(restart)
-        actions.addArrangedSubview(close)
-        stack.addArrangedSubview(actions)
+        parts.footer.addArrangedSubview(restart)
+        parts.footer.addArrangedSubview(ScrollingWindowLayout.flexibleSpace())
+        parts.footer.addArrangedSubview(close)
 
         refresh()
     }
@@ -263,7 +271,8 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         title: String,
         description: String,
         action: Selector
-    ) -> NSView {        let container = NSStackView()
+    ) -> NSView {
+        let container = NSStackView()
         container.orientation = .vertical
         container.alignment = .leading
         container.spacing = 6
@@ -290,13 +299,14 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         header.addArrangedSubview(status)
         header.addArrangedSubview(button)
 
-        let descriptionLabel = NSTextField(wrappingLabelWithString: description)
+        let descriptionLabel = WrappingLabel(wrappingLabelWithString: description)
         descriptionLabel.font = .systemFont(ofSize: 12)
         descriptionLabel.textColor = .secondaryLabelColor
         descriptionLabel.preferredMaxLayoutWidth = 530
 
         container.addArrangedSubview(header)
         container.addArrangedSubview(descriptionLabel)
+        descriptionLabel.widthAnchor.constraint(equalTo: container.widthAnchor).isActive = true
         return container
     }
 
@@ -305,7 +315,6 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         line.boxType = .separator
         line.translatesAutoresizingMaskIntoConstraints = false
         line.heightAnchor.constraint(equalToConstant: 1).isActive = true
-        line.widthAnchor.constraint(equalToConstant: 532).isActive = true
         return line
     }
 
@@ -324,7 +333,6 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 8
-        row.widthAnchor.constraint(equalToConstant: 532).isActive = true
         return row
     }
 
@@ -340,7 +348,6 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 8
-        row.widthAnchor.constraint(equalToConstant: 532).isActive = true
         return row
     }
 
@@ -349,6 +356,7 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         suggest: Bool,
         previews: Bool,
         divider: Bool,
+        edgeSnap: Bool,
         login: Bool,
         centerTaps: Int,
         selectionMode: SnapSelectionMode
@@ -356,6 +364,7 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         suggestSwitch.state = suggest ? .on : .off
         previewSwitch.state = previews ? .on : .off
         dividerSwitch.state = divider ? .on : .off
+        edgeSnapSwitch.state = edgeSnap ? .on : .off
         loginSwitch.state = login ? .on : .off
         if let item = centerPopup.itemArray.first(where: { $0.tag == centerTaps }) {
             centerPopup.select(item)
@@ -413,6 +422,10 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func dividerChanged() {
         onDividerChanged?(dividerSwitch.state == .on)
+    }
+
+    @objc private func edgeSnapChanged() {
+        onEdgeSnapChanged?(edgeSnapSwitch.state == .on)
     }
 
     @objc private func loginChanged() {

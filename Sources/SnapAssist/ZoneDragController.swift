@@ -18,6 +18,10 @@ final class ZoneDragController {
     private var timer: Timer?
     private var monitors: [Any] = []
     private var wasDown = false
+    /// True dopo un tentativo di avvio fallito con questa pressione di Shift:
+    /// evita di ripetere query Accessibility (e scritture nel log) a ogni
+    /// movimento del mouse, per esempio selezionando testo con Shift.
+    private var beginAttempted = false
     private var session: Session?
     private var overlay: ZoneOverlayPanel?
     private var overlayView: ZoneOverlayView?
@@ -88,6 +92,7 @@ final class ZoneDragController {
                 finish(cancelled: false)
             }
             wasDown = false
+            beginAttempted = false
             lastBeginFailure = ""
             return
         }
@@ -97,11 +102,14 @@ final class ZoneDragController {
                 ZoneLog.write("annullo: Shift rilasciato")
                 finish(cancelled: true)
             }
+            // Shift potrebbe essere premuto di nuovo durante lo stesso drag.
+            beginAttempted = false
             return
         }
 
         if !wasDown {
             wasDown = true
+            beginAttempted = true
             begin(at: mouse)
         } else if var current = session {
             if !current.active {
@@ -115,8 +123,9 @@ final class ZoneDragController {
             } else {
                 update(at: mouse)
             }
-        } else {
+        } else if !beginAttempted {
             // Shift premuto dopo aver iniziato a trascinare.
+            beginAttempted = true
             begin(at: mouse)
         }
     }
@@ -205,6 +214,9 @@ final class ZoneDragController {
                     ZoneLog.write("drop zona \(index) -> \(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height))")
                     // Lasciamo finire il drag dell'app prima di imporre il frame.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                        if let original = AX.frame(window) {
+                            SnapMemory.shared.remember(window: window, snapped: target, originalSize: original.size)
+                        }
                         let moved = AX.setFrame(window, target)
                         ZoneLog.write("setFrame -> \(moved)")
                         self?.onWindowPlaced?(pid, window)
@@ -309,11 +321,20 @@ final class ZoneOverlayView: NSView {
 enum ZoneLog {
     private static let url = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Logs/SnapAssist.log")
+    private static let maximumSize: UInt64 = 512 * 1024
+    private static let formatter = ISO8601DateFormatter()
 
     static func write(_ message: String) {
-        let formatter = ISO8601DateFormatter()
         let line = "\(formatter.string(from: Date())) \(message)\n"
         guard let data = line.data(using: .utf8) else { return }
+
+        // Il log non deve crescere all'infinito: oltre la soglia ricomincia.
+        if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+           let size = attributes[.size] as? UInt64, size > maximumSize {
+            try? data.write(to: url, options: .atomic)
+            return
+        }
+
         if let handle = try? FileHandle(forWritingTo: url) {
             defer { try? handle.close() }
             handle.seekToEndOfFile()

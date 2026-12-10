@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let picker = PickerController()
     private let divider = DividerController()
     private let zones = ZoneDragController()
+    private let edgeSnap = EdgeSnapController()
     private let centerWindow = CenterWindowController()
     private let permissions = PermissionsWindowController()
     private let activationHistory = WindowActivationHistory()
@@ -38,6 +39,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "divider") }
     }
 
+    private var edgeSnapEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: "edgeSnap") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "edgeSnap") }
+    }
+
     private var centerTaps: Int {
         get { UserDefaults.standard.object(forKey: "centerTaps") as? Int ?? 2 }
         set { UserDefaults.standard.set(newValue, forKey: "centerTaps") }
@@ -60,6 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         divider.isEnabled = dividerEnabled
         divider.start()
         zones.start()
+        edgeSnap.isEnabled = edgeSnapEnabled
+        edgeSnap.start()
         centerWindow.tapsRequired = max(2, centerTaps)
         centerWindow.isEnabled = centerTaps > 0
         centerWindow.onCentered = { [weak self] pid, window in
@@ -72,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             suggest: enabled,
             previews: thumbnailsEnabled,
             divider: dividerEnabled,
+            edgeSnap: edgeSnapEnabled,
             login: LoginItem.isEnabled || LoginItem.requiresApproval,
             centerTaps: centerTaps,
             selectionMode: snapSelectionMode
@@ -94,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor.stop()
         divider.stop()
         zones.stop()
+        edgeSnap.stop()
         centerWindow.stop()
         picker.dismiss(silently: true)
     }
@@ -195,6 +205,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.refreshMenuState()
         }
 
+        permissions.onEdgeSnapChanged = { [weak self] value in
+            guard let self else { return }
+            self.edgeSnapEnabled = value
+            self.edgeSnap.isEnabled = value
+            self.refreshMenuState()
+        }
+
         permissions.onCenterTapsChanged = { [weak self] taps in
             guard let self else { return }
             self.centerTaps = taps
@@ -252,6 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 suggest: self.enabled,
                 previews: thumbnailsEnabled,
                 divider: dividerEnabled,
+                edgeSnap: edgeSnapEnabled,
                 login: LoginItem.isEnabled || LoginItem.requiresApproval,
                 centerTaps: centerTaps,
                 selectionMode: snapSelectionMode
@@ -295,6 +313,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        if let original = AX.frame(window) {
+            SnapMemory.shared.remember(window: window, snapped: targetFrame, originalSize: original.size)
+        }
         AX.setFrame(window, targetFrame)
         AX.activate(window)
         NSRunningApplication(processIdentifier: pid)?.activate()
@@ -449,6 +470,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             suggest: enabled,
             previews: thumbnailsEnabled,
             divider: dividerEnabled,
+            edgeSnap: edgeSnapEnabled,
             login: LoginItem.isEnabled || LoginItem.requiresApproval,
             centerTaps: centerTaps,
             selectionMode: snapSelectionMode

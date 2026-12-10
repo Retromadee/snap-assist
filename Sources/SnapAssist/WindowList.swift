@@ -31,7 +31,73 @@ struct SystemWindow {
     let frame: CGRect
 }
 
+/// Una sola lettura dell'elenco finestre con tutto ciò che serve alla barra:
+/// finestre normali, stato di Mission Control e posizione del Dock.
+struct WindowSnapshot {
+    let visible: [VisibleWindow]
+    let systemOverlayActive: Bool
+    let dockFrames: [CGRect]
+
+    func intersectsDock(_ rect: CGRect) -> Bool {
+        dockFrames.contains { $0.intersects(rect) }
+    }
+}
+
 enum WindowList {
+    private static var cachedDock: NSRunningApplication?
+
+    /// PID del Dock, ricordato tra una chiamata e l'altra (cercarlo ogni volta
+    /// tra le app in esecuzione costa più della lettura stessa).
+    static var dockPid: pid_t? {
+        if let cachedDock, !cachedDock.isTerminated {
+            return cachedDock.processIdentifier
+        }
+        cachedDock = NSRunningApplication
+            .runningApplications(withBundleIdentifier: "com.apple.dock")
+            .first
+        return cachedDock?.processIdentifier
+    }
+
+    static func snapshot(limit: Int = 80) -> WindowSnapshot {
+        guard let raw = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly],
+            kCGNullWindowID
+        ) as? [[String: Any]] else {
+            return WindowSnapshot(visible: [], systemOverlayActive: false, dockFrames: [])
+        }
+
+        let myPid = ProcessInfo.processInfo.processIdentifier
+        let dock = dockPid
+        var visible: [VisibleWindow] = []
+        var systemWindows: [SystemWindow] = []
+        var dockFrames: [CGRect] = []
+
+        for info in raw {
+            guard let pid = number(info[kCGWindowOwnerPID as String])?.int32Value,
+                  let layer = number(info[kCGWindowLayer as String])?.intValue,
+                  let frame = bounds(from: info) else { continue }
+
+            if let dock, pid == dock {
+                dockFrames.append(frame)
+                if layer >= 18 {
+                    systemWindows.append(SystemWindow(pid: pid, layer: layer, frame: frame))
+                }
+                continue
+            }
+
+            guard visible.count < limit, layer == 0, pid != myPid else { continue }
+            guard let alpha = number(info[kCGWindowAlpha as String])?.doubleValue, alpha > 0.05 else { continue }
+            guard let id = number(info[kCGWindowNumber as String])?.uint32Value else { continue }
+            guard frame.width >= 180, frame.height >= 120 else { continue }
+            visible.append(VisibleWindow(id: id, pid: pid, frame: frame))
+        }
+
+        let overlay = dock.map {
+            isSystemOverlay(windows: systemWindows, dockPid: $0, screens: NSScreen.screens)
+        } ?? false
+        return WindowSnapshot(visible: visible, systemOverlayActive: overlay, dockFrames: dockFrames)
+    }
+
     /// Mission Control, Exposé e Launchpad sono disegnati dal Dock con una
     /// finestra a tutto schermo sopra a tutto. In quel caso il pannello di
     /// scelta non deve comparire (né restare aperto).
@@ -53,9 +119,7 @@ enum WindowList {
             kCGNullWindowID
         ) as? [[String: Any]] else { return false }
 
-        guard let dockPid = NSRunningApplication
-            .runningApplications(withBundleIdentifier: "com.apple.dock")
-            .first?.processIdentifier else { return false }
+        guard let dockPid else { return false }
 
         var windows: [SystemWindow] = []
         for info in raw {
@@ -76,9 +140,7 @@ enum WindowList {
             kCGNullWindowID
         ) as? [[String: Any]] else { return false }
 
-        guard let dockPid = NSRunningApplication
-            .runningApplications(withBundleIdentifier: "com.apple.dock")
-            .first?.processIdentifier else { return false }
+        guard let dockPid else { return false }
 
         for info in raw {
             guard let pid = number(info[kCGWindowOwnerPID as String])?.int32Value, pid == dockPid else { continue }

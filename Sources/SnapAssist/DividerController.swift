@@ -28,6 +28,9 @@ final class DividerController {
     private var suppressRevealRect: NSRect?
     private var active: Active?
     private var dragging = false
+    /// Posizione del puntatore all'ultimo controllo a vuoto: se non si è
+    /// mosso e la barra non è visibile non c'è nulla da ricalcolare.
+    private var idleMouse: NSPoint?
 
     func start() {
         stop()
@@ -78,11 +81,6 @@ final class DividerController {
     private func tick() {
         guard isEnabled, !isSuspended else { return }
 
-        if WindowList.isSystemOverlayActive() {
-            hide()
-            return
-        }
-
         // Niente barra sopra le nostre finestre (Impostazioni, editor layout)
         // né mentre il pannello di scelta è aperto.
         let hasOwnWindow = NSApp.windows.contains { $0.isVisible && $0.level == .normal }
@@ -110,7 +108,20 @@ final class DividerController {
             return
         }
 
-        let windows = WindowList.allVisibleWindows().map { window in
+        // Puntatore fermo e barra nascosta: niente da fare. Evita di leggere
+        // l'elenco delle finestre otto volte al secondo mentre si scrive.
+        if displayedPair == nil, idleMouse == mouse {
+            return
+        }
+
+        let snapshot = WindowList.snapshot()
+        if snapshot.systemOverlayActive {
+            hide()
+            idleMouse = mouse
+            return
+        }
+
+        let windows = snapshot.visible.map { window in
             DividerGeometry.PlacedWindow(
                 id: window.id,
                 pid: window.pid,
@@ -128,17 +139,20 @@ final class DividerController {
             distance(from: $0, to: mouse) < distance(from: $1, to: mouse)
         }) else {
             hide()
+            idleMouse = mouse
             return
         }
 
         let dividerInScreenCoordinates = ScreenGeometry.accessibility(
             fromAppKit: DividerGeometry.dividerRect(for: best)
         )
-        guard !WindowList.intersectsDock(dividerInScreenCoordinates) else {
+        guard !snapshot.intersectsDock(dividerInScreenCoordinates) else {
             hide()
+            idleMouse = mouse
             return
         }
 
+        idleMouse = nil
         show(best, mouse: mouse)
     }
 
@@ -188,6 +202,7 @@ final class DividerController {
     private func hide() {
         panel?.orderOut(nil)
         displayedPair = nil
+        idleMouse = nil
     }
 
     // MARK: - Pannello
