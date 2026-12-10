@@ -8,8 +8,6 @@ Works with any snapping method: **Rectangle**, Magnet, keyboard shortcuts, dragg
 
 English | [Italiano](README.it.md)
 
-> Snap Assist started as a fork of [hellomoto8999/snap-assist](https://github.com/hellomoto8999/snap-assist) by Francesco Racano (MIT) and is now developed independently, adding Windows-style edge snapping, size restore on unsnap, resizable settings, lower CPU use and Homebrew installs.
-
 ![Snap Assist picker](docs/screenshot.png)
 
 ## Requirements

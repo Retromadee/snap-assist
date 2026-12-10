@@ -36,7 +36,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 Retromadee. Based on Snap Assist by Francesco Racano (MIT).</string>
+	<string>© 2026 Retromadee</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
