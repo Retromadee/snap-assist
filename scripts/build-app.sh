@@ -4,6 +4,8 @@
 #   ./scripts/build-app.sh                   # build release + SnapAssist.dmg
 #   ./scripts/build-app.sh debug             # build debug + SnapAssist.dmg
 #   ./scripts/build-app.sh release install   # copia anche in ~/Applications
+#   UNIVERSAL=1 ./scripts/build-app.sh       # binario universale arm64 + x86_64
+#                                            # (usato da scripts/release.sh)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,11 +19,28 @@ if [ "$CONFIG" = "install" ]; then
     INSTALL="install"
 fi
 
-echo "▸ Build ($CONFIG)…"
-swift build -c "$CONFIG"
-
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/SnapAssist"
 APP="$ROOT/dist/SnapAssist.app"
+mkdir -p "$ROOT/dist"
+
+if [ "${UNIVERSAL:-0}" = "1" ]; then
+    # Una build per architettura e poi lipo: funziona anche con i soli
+    # Command Line Tools (swift build --arch multipli richiede Xcode).
+    MIN_MACOS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$ROOT/Resources/Info.plist")"
+    SLICES=()
+    for arch in arm64 x86_64; do
+        triple="$arch-apple-macosx$MIN_MACOS"
+        echo "▸ Build ($CONFIG, $arch)…"
+        swift build -c "$CONFIG" --triple "$triple"
+        SLICES+=("$(swift build -c "$CONFIG" --triple "$triple" --show-bin-path)/SnapAssist")
+    done
+    BIN="$ROOT/dist/SnapAssist-universal"
+    lipo -create "${SLICES[@]}" -output "$BIN"
+    echo "  Architetture: $(lipo -archs "$BIN")"
+else
+    echo "▸ Build ($CONFIG)…"
+    swift build -c "$CONFIG"
+    BIN="$(swift build -c "$CONFIG" --show-bin-path)/SnapAssist"
+fi
 
 echo "▸ Creo il bundle…"
 rm -rf "$APP"
@@ -64,7 +83,7 @@ touch "$APP"
 
 echo "✓ Creato: $APP"
 
-DMG="$ROOT/SnapAssist.dmg"
+DMG="$ROOT/dist/SnapAssist.dmg"
 DMG_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/snapassist-dmg.XXXXXX")"
 trap 'rm -rf "$DMG_STAGE"' EXIT
 
@@ -77,8 +96,8 @@ hdiutil create \
     -ov \
     -format UDZO \
     -imagekey zlib-level=9 \
-    "$DMG"
-hdiutil verify "$DMG"
+    "$DMG" >/dev/null
+hdiutil verify "$DMG" >/dev/null
 echo "✓ Creato: $DMG"
 
 if [ "$INSTALL" = "install" ]; then

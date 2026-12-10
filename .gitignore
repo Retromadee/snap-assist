@@ -3,3 +3,9 @@ dist/
 .DS_Store
 *.xcodeproj
 .swiftpm/
+
+# Local tooling / build leftovers
+/SnapAssist.dmg
+graphify-out/
+.gitattributes
+.vscode/

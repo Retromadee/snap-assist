@@ -4,7 +4,7 @@ A tiny macOS menu bar app that brings Windows' **Snap Assist** to the Mac. Snap 
 
 Works with any snapping method: **Rectangle**, Magnet, keyboard shortcuts, dragging to the edge, or macOS native tiling.
 
-**[Download for macOS](https://github.com/hellomoto8999/snap-assist/releases/latest)** · macOS 15+
+**[Download for macOS](https://github.com/Retromadee/snap-assist/releases/latest)** · macOS 15+ · Apple Silicon and Intel
 
 English | [Italiano](README.it.md)
 
@@ -14,11 +14,27 @@ English | [Italiano](README.it.md)
 
 - macOS 15 or later
 
+## Install with Homebrew
+
+```sh
+brew install --cask retromadee/tap/snap-assist
+```
+
+Upgrade with `brew upgrade --cask snap-assist`; remove with `brew uninstall --cask snap-assist` (add `--zap` to also delete preferences).
+
 ## Build and install
 
-From the repository folder, run `./scripts/build-app.sh release`. This creates `dist/SnapAssist.app` and a drag-to-Applications installer at `SnapAssist.dmg`. Open the DMG and drag **SnapAssist.app** onto the **Applications** shortcut inside.
+From the repository folder, run `./scripts/build-app.sh release`. This creates `dist/SnapAssist.app` and a drag-to-Applications installer at `dist/SnapAssist.dmg`. Open the DMG and drag **SnapAssist.app** onto the **Applications** shortcut inside.
 
 To also copy the app into `~/Applications`, run `./scripts/build-app.sh release install`.
+
+## Publishing a release (maintainers)
+
+1. Once per machine, run `./scripts/setup-signing.sh`. Releases signed with this stable identity keep users' Accessibility and Screen Recording permissions across upgrades; ad-hoc signed releases make users grant them again after every upgrade.
+2. Run `./scripts/release.sh 1.3.5` (the new version number). It bumps `Info.plist`, builds a universal (Apple Silicon + Intel) app, and writes `dist/SnapAssist-1.3.5.zip`, `dist/SnapAssist-1.3.5.dmg` and the cask at `packaging/homebrew/Casks/snap-assist.rb` with the right `sha256`.
+3. Commit the version bump, then run `./scripts/release.sh --publish`. It creates the GitHub release `v1.3.5` with the zip and DMG and pushes the cask to the `Retromadee/homebrew-tap` repository, creating it if needed.
+
+The app is not notarized by Apple, so the cask removes the download quarantine flag after install. A Developer ID certificate and notarization would be needed to submit to the main Homebrew cask repository.
 
 ## Language
 
@@ -40,6 +56,10 @@ Without Accessibility the app cannot work. Without Screen Recording it still wor
 > If permissions look "forgotten" after a rebuild, make sure you created the stable signing identity with `./scripts/setup-signing.sh`: with an ad-hoc signature the permission must be granted again on every build.
 
 ## Usage
+
+**Drag to an edge to snap** (like Windows): drag a window by its title bar toward the left or right edge of the screen and a preview appears as soon as the pointer gets close, with no need to push or wait. Release to snap. Corners give quarters, the top edge fills the screen, and dragging a snapped window away restores its previous size. Edges shared with another monitor are ignored so you can still move windows between screens. Turn it off in **Settings → Snap windows by dragging them to a screen edge**.
+
+> Tip: turn off macOS's own **System Settings → Desktop & Dock → Drag windows to screen edges to tile** so the two previews don't overlap.
 
 1. Snap a window to the left (or right) half with Rectangle or by dragging it to the edge.
 2. With the default **Windows 10 Snap Assist** mode, the free half dims and shows your other windows when that space is available.
