@@ -48,6 +48,7 @@
 "settings.permissions" = "Permissions";
 
 "settings.login" = "Launch at login";
+"settings.menuBarIcon" = "Show icon in menu bar";
 "settings.center" = "Center window with Control";
 "settings.center.off" = "Off";
 "settings.center.two" = "2 taps";
@@ -71,3 +72,6 @@
 "login.error.message" = "Add Snap Assist manually in System Settings → General → Login Items.";
 "login.approval.title" = "Approval needed";
 "login.approval.message" = "Approve Snap Assist in System Settings → General → Login Items to start it at login.";
+
+"menubar.hidden.title" = "Menu bar icon hidden";
+"menubar.hidden.message" = "Snap Assist keeps running in the background. To open these settings again, launch Snap Assist from Applications, Spotlight or Launchpad.";

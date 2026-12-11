@@ -48,6 +48,7 @@
 "settings.permissions" = "Permessi";
 
 "settings.login" = "Avvia al login";
+"settings.menuBarIcon" = "Mostra l'icona nella barra dei menu";
 "settings.center" = "Centra la finestra con Control";
 "settings.center.off" = "Disattivato";
 "settings.center.two" = "2 pressioni";
@@ -71,3 +72,6 @@
 "login.error.message" = "Aggiungi Snap Assist manualmente in Impostazioni di Sistema → Generali → Elementi login.";
 "login.approval.title" = "Serve un'approvazione";
 "login.approval.message" = "Approva Snap Assist in Impostazioni di Sistema → Generali → Elementi login per avviarla al login.";
+
+"menubar.hidden.title" = "Icona nella barra dei menu nascosta";
+"menubar.hidden.message" = "Snap Assist continua a funzionare in background. Per riaprire queste impostazioni, avvia Snap Assist da Applicazioni, Spotlight o Launchpad.";

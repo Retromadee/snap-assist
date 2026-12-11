@@ -44,6 +44,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "edgeSnap") }
     }
 
+    /// Icona nella barra dei menu. Se nascosta, riaprire l'app (Finder,
+    /// Spotlight, Launchpad) mostra le impostazioni.
+    private var showMenuBarIcon: Bool {
+        get { UserDefaults.standard.object(forKey: "showMenuBarIcon") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "showMenuBarIcon") }
+    }
+
     private var centerTaps: Int {
         get { UserDefaults.standard.object(forKey: "centerTaps") as? Int ?? 2 }
         set { UserDefaults.standard.set(newValue, forKey: "centerTaps") }
@@ -57,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Avvio
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        setupStatusItem()
+        if showMenuBarIcon { setupStatusItem() }
         setupCallbacks()
         activationHistory.start()
 
@@ -82,6 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             divider: dividerEnabled,
             edgeSnap: edgeSnapEnabled,
             login: LoginItem.isEnabled || LoginItem.requiresApproval,
+            menuBarIcon: showMenuBarIcon,
             centerTaps: centerTaps,
             selectionMode: snapSelectionMode
         )
@@ -230,6 +238,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.setLogin(value)
         }
 
+        permissions.onMenuBarIconChanged = { [weak self] value in
+            guard let self else { return }
+            self.showMenuBarIcon = value
+            self.setStatusItemShown(value)
+            if !value {
+                let alert = NSAlert()
+                alert.alertStyle = .informational
+                alert.messageText = L10n.t("menubar.hidden.title")
+                alert.informativeText = L10n.t("menubar.hidden.message")
+                alert.addButton(withTitle: "OK")
+                if let window = self.permissions.window, window.isVisible {
+                    alert.beginSheetModal(for: window)
+                } else {
+                    alert.runModal()
+                }
+            }
+        }
+
         permissions.onEditLayout = { [weak self] in
             self?.showLayoutEditor()
         }
@@ -271,6 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 divider: dividerEnabled,
                 edgeSnap: edgeSnapEnabled,
                 login: LoginItem.isEnabled || LoginItem.requiresApproval,
+                menuBarIcon: showMenuBarIcon,
                 centerTaps: centerTaps,
                 selectionMode: snapSelectionMode
             )
@@ -357,8 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: "Snap Assist")
-            button.image?.isTemplate = true
+            button.image = Self.snapLayoutIcon()
             button.toolTip = L10n.t("menu.tooltip")
         }
 
@@ -444,6 +470,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshMenuState()
     }
 
+    /// Aggiunge o toglie l'icona: senza icona l'app resta attiva in background
+    /// e si riapre dalle impostazioni rilanciandola.
+    private func setStatusItemShown(_ shown: Bool) {
+        if shown {
+            if statusItem == nil { setupStatusItem() }
+        } else if let item = statusItem {
+            NSStatusBar.system.removeStatusItem(item)
+            statusItem = nil
+            enabledItem = nil
+            thumbnailsItem = nil
+            dividerItem = nil
+            accessibilityItem = nil
+            screenItem = nil
+        }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         refreshMenuState()
     }
@@ -472,6 +514,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             divider: dividerEnabled,
             edgeSnap: edgeSnapEnabled,
             login: LoginItem.isEnabled || LoginItem.requiresApproval,
+            menuBarIcon: showMenuBarIcon,
             centerTaps: centerTaps,
             selectionMode: snapSelectionMode
         )
@@ -483,11 +526,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return image
     }
 
+    /// Icona della barra dei menu in stile Snap Layouts di Windows 11:
+    /// un riquadro alto a sinistra e due riquadri sovrapposti a destra.
+    private static func snapLayoutIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
+            NSColor.black.setFill()
+            let r: CGFloat = 1.5
+            let tiles = [
+                NSRect(x: 1, y: 1.5, width: 7.25, height: 13),     // sinistra, alto
+                NSRect(x: 9.75, y: 8.75, width: 7.25, height: 5.75), // destra, sopra
+                NSRect(x: 9.75, y: 1.5, width: 7.25, height: 5.75),  // destra, sotto
+            ]
+            for tile in tiles {
+                NSBezierPath(roundedRect: tile, xRadius: r, yRadius: r).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Snap Assist"
+        return image
+    }
+
     private func updateStatusIcon() {
         guard let button = statusItem?.button else { return }
-        let name = AX.isTrusted ? "rectangle.split.2x1" : "exclamationmark.triangle.fill"
-        button.image = NSImage(systemSymbolName: name, accessibilityDescription: "Snap Assist")
-        button.image?.isTemplate = true
+        if AX.isTrusted {
+            button.image = Self.snapLayoutIcon()
+        } else {
+            button.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: "Snap Assist")
+            button.image?.isTemplate = true
+        }
         button.alphaValue = enabled ? 1 : 0.45
     }
 

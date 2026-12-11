@@ -22,6 +22,7 @@ enum FunctionalTests {
         centerControl()
         picker()
         divider()
+        menuBarIcon()
         accessibility()
 
         print("")
@@ -681,6 +682,58 @@ enum FunctionalTests {
         expect(quarterPairs.count == 4, "quattro quarti producono quattro barre")
         expect(quarterPairs.contains { $0.orientation == .vertical }, "barre verticali tra quarti affiancati")
         expect(quarterPairs.contains { $0.orientation == .horizontal }, "barre orizzontali tra quarti impilati")
+    }
+
+    // MARK: - Icona nella barra dei menu
+
+    private static func menuBarIcon() {
+        group("Icona nella barra dei menu")
+
+        let title = L10n.t("settings.menuBarIcon")
+        expect(title != "settings.menuBarIcon", "testo dell'opzione localizzato")
+
+        let settings = PermissionsWindowController()
+        func findSwitch(in view: NSView) -> NSSwitch? {
+            if let row = view as? NSStackView,
+               row.arrangedSubviews.contains(where: { ($0 as? NSTextField)?.stringValue == title }) {
+                return row.arrangedSubviews.compactMap { $0 as? NSSwitch }.first
+            }
+            for sub in view.subviews {
+                if let found = findSwitch(in: sub) { return found }
+            }
+            return nil
+        }
+        guard let content = settings.window?.contentView,
+              let toggle = findSwitch(in: content) else {
+            expect(false, "interruttore presente nelle impostazioni")
+            return
+        }
+        expect(true, "interruttore presente nelle impostazioni")
+
+        func configure(_ visible: Bool) {
+            settings.configure(
+                suggest: true, previews: true, divider: true, edgeSnap: true,
+                login: false, menuBarIcon: visible, centerTaps: 2, selectionMode: .ask
+            )
+        }
+        configure(false)
+        expect(toggle.state == .off, "configure(false) spegne l'interruttore")
+        configure(true)
+        expect(toggle.state == .on, "configure(true) accende l'interruttore")
+
+        var received: Bool?
+        settings.onMenuBarIconChanged = { received = $0 }
+        toggle.performClick(nil)
+        expect(received == false, "spegnere l'interruttore notifica false")
+        toggle.performClick(nil)
+        expect(received == true, "riaccenderlo notifica true")
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.isVisible = false
+        expect(!item.isVisible, "l'icona di stato si può nascondere")
+        item.isVisible = true
+        expect(item.isVisible, "l'icona di stato si può mostrare di nuovo")
+        NSStatusBar.system.removeStatusItem(item)
     }
 
     // MARK: - Accessibilità

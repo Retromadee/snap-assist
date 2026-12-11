@@ -8,6 +8,8 @@
 	<string>Snap Assist</string>
 	<key>CFBundleExecutable</key>
 	<string>SnapAssist</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.retromadee.snapassist</string>
 	<key>CFBundleInfoDictionaryVersion</key>

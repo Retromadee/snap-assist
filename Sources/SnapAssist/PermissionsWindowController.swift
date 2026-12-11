@@ -14,6 +14,7 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
     private let dividerSwitch = NSSwitch()
     private let edgeSnapSwitch = NSSwitch()
     private let loginSwitch = NSSwitch()
+    private let menuBarIconSwitch = NSSwitch()
     private let centerPopup = NSPopUpButton()
     private let selectionPopup = NSPopUpButton()
     private let selectionDescription = WrappingLabel(wrappingLabelWithString: "")
@@ -30,6 +31,7 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
     var onDividerChanged: ((Bool) -> Void)?
     var onEdgeSnapChanged: ((Bool) -> Void)?
     var onLoginChanged: ((Bool) -> Void)?
+    var onMenuBarIconChanged: ((Bool) -> Void)?
     var onCenterTapsChanged: ((Int) -> Void)?
     var onSelectionModeChanged: ((SnapSelectionMode) -> Void)?
     var onEditLayout: (() -> Void)?
@@ -147,6 +149,11 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
             title: L10n.t("settings.login"),
             toggle: loginSwitch,
             action: #selector(loginChanged)
+        ))
+        stack.addArrangedSubview(toggleRow(
+            title: L10n.t("settings.menuBarIcon"),
+            toggle: menuBarIconSwitch,
+            action: #selector(menuBarIconChanged)
         ))
 
         centerPopup.removeAllItems()
@@ -358,6 +365,7 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         divider: Bool,
         edgeSnap: Bool,
         login: Bool,
+        menuBarIcon: Bool,
         centerTaps: Int,
         selectionMode: SnapSelectionMode
     ) {
@@ -366,6 +374,7 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
         dividerSwitch.state = divider ? .on : .off
         edgeSnapSwitch.state = edgeSnap ? .on : .off
         loginSwitch.state = login ? .on : .off
+        menuBarIconSwitch.state = menuBarIcon ? .on : .off
         if let item = centerPopup.itemArray.first(where: { $0.tag == centerTaps }) {
             centerPopup.select(item)
         }
@@ -430,6 +439,10 @@ final class PermissionsWindowController: NSWindowController, NSWindowDelegate {
 
     @objc private func loginChanged() {
         onLoginChanged?(loginSwitch.state == .on)
+    }
+
+    @objc private func menuBarIconChanged() {
+        onMenuBarIconChanged?(menuBarIconSwitch.state == .on)
     }
 
     @objc private func centerTapsChanged() {

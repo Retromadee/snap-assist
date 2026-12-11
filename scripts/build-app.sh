@@ -48,6 +48,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/SnapAssist"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 
+# Icona dell'app (generata da scripts/make-icon.swift).
+ICON_TMP="$(mktemp -d)"
+swift "$ROOT/scripts/make-icon.swift" "$ICON_TMP" >/dev/null
+iconutil -c icns "$ICON_TMP/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf "$ICON_TMP"
+
 if [ -f "$ROOT/LICENSE" ]; then
     cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE.txt"
 fi
