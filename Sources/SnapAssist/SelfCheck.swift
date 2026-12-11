@@ -45,6 +45,13 @@ enum SelfCheck {
             )
         }
 
+        check(Updater.isNewer("2.10.0", than: "2.9.1") && !Updater.isNewer("2.0.0", than: "2.0.0")
+              && Updater.isNewer("2.1", than: "2.0.9"), "confronto versioni per gli aggiornamenti")
+        check(Updater.tag(fromReleasePage: URL(string: "https://github.com/a/b/releases/tag/v2.1.0")!) == "v2.1.0",
+              "versione letta dalla pagina della release")
+        check(Updater.plain("**Nuovo** [link](https://x)\n- uno\nInstall with Homebrew:\n```\nbrew x\n```")
+              == "Nuovo link\n• uno", "note della release in testo semplice")
+
         let visibleWindows = WindowList.candidates(excludingFrame: nil)
         print("Finestre visibili rilevate: \(visibleWindows.count)")
         for window in visibleWindows.prefix(4) {

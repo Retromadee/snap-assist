@@ -75,3 +75,18 @@
 
 "menubar.hidden.title" = "Menu bar icon hidden";
 "menubar.hidden.message" = "Snap Assist keeps running in the background. To open these settings again, launch Snap Assist from Applications, Spotlight or Launchpad.";
+
+"menu.update.available" = "Update Available: Version %@…";
+"menu.update.downloading" = "Downloading Update…";
+"menu.update.installing" = "Installing Update…";
+"menu.update.check" = "Check for Updates…";
+"update.available.title" = "Snap Assist %@ is available";
+"update.available.text" = "You have version %@.";
+"update.install" = "Install and Relaunch";
+"update.later" = "Later";
+"update.skip" = "Skip This Version";
+"update.current.title" = "You're up to date";
+"update.current.text" = "Snap Assist %@ is the newest version.";
+"update.error.title" = "Couldn't update Snap Assist";
+"update.error.offline" = "Snap Assist couldn't reach GitHub. Check your internet connection and try again.";
+"update.error.install" = "The update couldn't be installed. You can download Snap Assist %@ from GitHub instead.";

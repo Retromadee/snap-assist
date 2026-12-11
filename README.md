@@ -33,6 +33,10 @@ brew install --cask retromadee/tap/snap-assist
 
 Homebrew skips the "Open Anyway" step. Upgrade with `brew upgrade --cask snap-assist`; remove with `brew uninstall --cask snap-assist` (add `--zap` to also delete preferences).
 
+### Updates
+
+Snap Assist checks for a new version at launch and once a day. When one is out, it shows what's new and offers **Install and Relaunch**: it downloads the update, checks it's signed with the same certificate as your copy, swaps it in and reopens. Accessibility and Screen Recording permissions carry over. You can also click **Check for Updates…** in the menu. The check only asks GitHub for the latest release number; nothing about you is sent.
+
 ## Build from source
 
 From the repository folder, run `./scripts/build-app.sh release`. This creates `dist/SnapAssist.app` and a drag-to-Applications installer at `dist/SnapAssist.dmg`. Open the DMG and drag **SnapAssist.app** onto the **Applications** shortcut inside.
@@ -43,7 +47,7 @@ To also copy the app into `~/Applications`, run `./scripts/build-app.sh release 
 
 1. Once per machine, run `./scripts/setup-signing.sh`. Releases signed with this stable identity keep users' Accessibility and Screen Recording permissions across upgrades; ad-hoc signed releases make users grant them again after every upgrade.
 2. Run `./scripts/release.sh 1.3.5` (the new version number). It bumps `Info.plist`, builds a universal (Apple Silicon + Intel) app, and writes `dist/SnapAssist-1.3.5.zip`, `dist/SnapAssist-1.3.5.dmg` and the cask at `packaging/homebrew/Casks/snap-assist.rb` with the right `sha256`.
-3. Commit the version bump, then run `./scripts/release.sh --publish`. It creates the GitHub release `v1.3.5` with the zip and DMG and pushes the cask to the `Retromadee/homebrew-tap` repository, creating it if needed.
+3. Commit the version bump, then run `./scripts/release.sh --publish`. Installed copies find the new release within a day and offer to install it; the release notes become the "what's new" text. Keep the zip named `SnapAssist-<version>.zip` and sign with the same identity, or the in-app update refuses it. It creates the GitHub release `v1.3.5` with the zip and DMG and pushes the cask to the `Retromadee/homebrew-tap` repository, creating it if needed.
 
 The app is not notarized by Apple, so the cask removes the download quarantine flag after install. A Developer ID certificate and notarization would be needed to submit to the main Homebrew cask repository.
 

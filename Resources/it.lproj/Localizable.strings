@@ -75,3 +75,18 @@
 
 "menubar.hidden.title" = "Icona nella barra dei menu nascosta";
 "menubar.hidden.message" = "Snap Assist continua a funzionare in background. Per riaprire queste impostazioni, avvia Snap Assist da Applicazioni, Spotlight o Launchpad.";
+
+"menu.update.available" = "Aggiornamento disponibile: versione %@…";
+"menu.update.downloading" = "Download dell'aggiornamento…";
+"menu.update.installing" = "Installazione dell'aggiornamento…";
+"menu.update.check" = "Controlla aggiornamenti…";
+"update.available.title" = "È disponibile Snap Assist %@";
+"update.available.text" = "Hai la versione %@.";
+"update.install" = "Installa e riapri";
+"update.later" = "Più tardi";
+"update.skip" = "Salta questa versione";
+"update.current.title" = "Snap Assist è aggiornato";
+"update.current.text" = "Snap Assist %@ è la versione più recente.";
+"update.error.title" = "Impossibile aggiornare Snap Assist";
+"update.error.offline" = "Snap Assist non riesce a raggiungere GitHub. Controlla la connessione a Internet e riprova.";
+"update.error.install" = "Non è stato possibile installare l'aggiornamento. Puoi scaricare Snap Assist %@ da GitHub.";

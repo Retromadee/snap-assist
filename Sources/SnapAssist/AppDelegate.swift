@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var dividerItem: NSMenuItem?
     private var accessibilityItem: NSMenuItem?
     private var screenItem: NSMenuItem?
+    private var updateItem: NSMenuItem?
+    private var updateSeparator: NSMenuItem?
     private var trustTimer: Timer?
     private var askedScreenRecording = false
 
@@ -95,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
         permissions.updateLayout(LayoutStore.current)
         startTrustTimer()
+        Updater.shared.start()
 
         if AX.isTrusted {
             requestScreenRecordingIfNeeded()
@@ -392,6 +395,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
 
+        // Visibile solo quando c'è un aggiornamento (o mentre si installa).
+        let updateItem = NSMenuItem(title: "", action: #selector(offerUpdate), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
+        self.updateItem = updateItem
+        let updateSeparator = NSMenuItem.separator()
+        menu.addItem(updateSeparator)
+        self.updateSeparator = updateSeparator
+
         let enabledItem = NSMenuItem(
             title: L10n.t("menu.suggest"),
             action: #selector(toggleEnabled),
@@ -457,6 +469,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
+        let checkUpdates = NSMenuItem(title: L10n.t("menu.update.check"), action: #selector(checkForUpdates), keyEquivalent: "")
+        checkUpdates.target = self
+        menu.addItem(checkUpdates)
+
         let restart = NSMenuItem(title: L10n.t("menu.restart"), action: #selector(restart), keyEquivalent: "")
         restart.target = self
         menu.addItem(restart)
@@ -483,6 +499,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             dividerItem = nil
             accessibilityItem = nil
             screenItem = nil
+            updateItem = nil
+            updateSeparator = nil
         }
     }
 
@@ -491,6 +509,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshMenuState() {
+        if let item = updateItem {
+            var title = ""
+            switch Updater.shared.state {
+            case .available(let v): title = String(format: L10n.t("menu.update.available"), v)
+            case .downloading: title = L10n.t("menu.update.downloading")
+            case .installing: title = L10n.t("menu.update.installing")
+            case .idle: break
+            }
+            item.isHidden = title.isEmpty
+            updateSeparator?.isHidden = title.isEmpty
+            item.isEnabled = Updater.shared.state != .downloading && Updater.shared.state != .installing
+            item.attributedTitle = NSAttributedString(string: title, attributes: [
+                .font: NSFontManager.shared.convert(NSFont.menuFont(ofSize: 0), toHaveTrait: .boldFontMask)])
+        }
         enabledItem?.state = enabled ? .on : .off
         thumbnailsItem?.state = thumbnailsEnabled ? .on : .off
         dividerItem?.state = dividerEnabled ? .on : .off
@@ -602,6 +634,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         try? process.run()
         NSApp.terminate(nil)
     }
+
+    @objc private func offerUpdate() { Updater.shared.offer() }
+    @objc private func checkForUpdates() { Updater.shared.check(userInitiated: true) }
 
     @objc private func quit() {
         NSApp.terminate(nil)

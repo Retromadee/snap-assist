@@ -26,6 +26,10 @@ L'interfaccia segue la lingua di macOS: **italiano** se il sistema è in italian
 
 Se vuoi forzare una lingua solo per Snap Assist: Impostazioni di Sistema → Generali → Lingua e regione → App → Snap Assist.
 
+## Aggiornamenti
+
+Snap Assist controlla se c'è una versione nuova all'avvio e una volta al giorno. Quando c'è, mostra le novità e propone **Installa e riapri**: scarica l'aggiornamento, verifica che sia firmato con lo stesso certificato della tua copia, lo sostituisce e riapre l'app. I permessi di Accessibilità e Registrazione schermo restano. Puoi anche scegliere **Controlla aggiornamenti…** dal menu. Il controllo chiede a GitHub solo il numero dell'ultima versione; nessun tuo dato viene inviato.
+
 ## Permessi
 
 Al primo avvio l'app apre un pannello **Permessi** con lo stato dei due permessi e i pulsanti che portano direttamente al pannello giusto di Impostazioni di Sistema. Mentre il pannello è aperto l'app compare anche nel Dock e in ⌘Tab; chiudendolo torna a vivere solo nella barra dei menu.
